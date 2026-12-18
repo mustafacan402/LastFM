@@ -1,0 +1,152 @@
+{
+  "seed": 17,
+  "k": 5,
+  "train": 1324,
+  "validation": 284,
+  "test": 284,
+  "candidate_artists": 14169,
+  "weight": 0.6,
+  "validation_grid": {
+    "0.0": {
+      "precision": 0.3922535211267606,
+      "recall": 0.03994960927179237,
+      "ndcg": 0.4192159447863203
+    },
+    "0.15": {
+      "precision": 0.4154929577464789,
+      "recall": 0.042313165609820534,
+      "ndcg": 0.4365137892635265
+    },
+    "0.35": {
+      "precision": 0.43450704225352116,
+      "recall": 0.0442541867365811,
+      "ndcg": 0.451873087697507
+    },
+    "0.6": {
+      "precision": 0.4422535211267606,
+      "recall": 0.04501311530800968,
+      "ndcg": 0.45775095206611965
+    },
+    "0.85": {
+      "precision": 0.4295774647887324,
+      "recall": 0.043835138355384835,
+      "ndcg": 0.44470646910229855
+    }
+  },
+  "test_scenarios": {
+    "3": {
+      "users": 284,
+      "without_friends": 15,
+      "mean_friends": 2.3380281690140845,
+      "eligible_truth_fraction": 0.8667634343924602,
+      "scores": {
+        "popularity": {
+          "precision": 0.25845070422535216,
+          "recall": 0.031208246287934945,
+          "ndcg": 0.27058065925527297,
+          "unique_recommended": 5
+        },
+        "friends": {
+          "precision": 0.37464788732394366,
+          "recall": 0.0425275924553167,
+          "ndcg": 0.38566089029781797,
+          "unique_recommended": 335
+        },
+        "network": {
+          "precision": 0.4302816901408451,
+          "recall": 0.04904246978572187,
+          "ndcg": 0.4494450303568626,
+          "unique_recommended": 317
+        }
+      },
+      "paired_precision_differences": {
+        "popularity": {
+          "mean": 0.17183098591549298,
+          "low": 0.14295774647887324,
+          "high": 0.20140845070422536
+        },
+        "friends": {
+          "mean": 0.05563380281690141,
+          "low": 0.03309859154929578,
+          "high": 0.07816901408450704
+        }
+      }
+    },
+    "1": {
+      "users": 284,
+      "without_friends": 15,
+      "mean_friends": 0.9471830985915493,
+      "eligible_truth_fraction": 0.8667634343924602,
+      "scores": {
+        "popularity": {
+          "precision": 0.25845070422535216,
+          "recall": 0.031208246287934945,
+          "ndcg": 0.27058065925527297,
+          "unique_recommended": 5
+        },
+        "friends": {
+          "precision": 0.24859154929577468,
+          "recall": 0.029410318904388586,
+          "ndcg": 0.25866888346476574,
+          "unique_recommended": 241
+        },
+        "network": {
+          "precision": 0.3711267605633803,
+          "recall": 0.0425956067895631,
+          "ndcg": 0.3912399020354437,
+          "unique_recommended": 359
+        }
+      },
+      "paired_precision_differences": {
+        "popularity": {
+          "mean": 0.11267605633802817,
+          "low": 0.08098591549295775,
+          "high": 0.14647887323943662
+        },
+        "friends": {
+          "mean": 0.12253521126760565,
+          "low": 0.09225352112676058,
+          "high": 0.15492957746478872
+        }
+      }
+    },
+    "all": {
+      "users": 284,
+      "without_friends": 15,
+      "mean_friends": 9.44718309859155,
+      "eligible_truth_fraction": 0.8667634343924602,
+      "scores": {
+        "popularity": {
+          "precision": 0.25845070422535216,
+          "recall": 0.031208246287934945,
+          "ndcg": 0.27058065925527297,
+          "unique_recommended": 5
+        },
+        "friends": {
+          "precision": 0.43309859154929575,
+          "recall": 0.04899472860555144,
+          "ndcg": 0.45197304596784765,
+          "unique_recommended": 304
+        },
+        "network": {
+          "precision": 0.43661971830985913,
+          "recall": 0.04967627260262328,
+          "ndcg": 0.45281257059455743,
+          "unique_recommended": 277
+        }
+      },
+      "paired_precision_differences": {
+        "popularity": {
+          "mean": 0.17816901408450705,
+          "low": 0.14788732394366197,
+          "high": 0.2084507042253521
+        },
+        "friends": {
+          "mean": 0.0035211267605633817,
+          "low": -0.018309859154929574,
+          "high": 0.024647887323943664
+        }
+      }
+    }
+  }
+}

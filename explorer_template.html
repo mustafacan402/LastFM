@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last.fm Ağ Gezgini</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a121d;color:#eaf2ff;font:16px system-ui}main{max-width:1440px;margin:auto;padding:26px}h1{margin:0 0 6px;font-size:clamp(28px,5vw,44px)}p{color:#b0c2d8;margin:0 0 16px}form,nav{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:12px 0}label{display:grid;gap:4px;font-size:14px}input,select,button{font:inherit;color:inherit;background:#17273b;border:1px solid #49617c;border-radius:7px;padding:9px 12px}button{cursor:pointer}button[type=submit]{background:#126047}input{max-width:175px}small{color:#bed1e6}canvas{width:100%;height:65vh;min-height:350px;display:block;background:#0e1a29;border:1px solid #36506c;border-radius:12px;touch-action:none}#status{margin:12px 0;color:#eaf2ff}details{margin-top:16px}#links{max-height:260px;overflow:auto;padding:8px 0}#links button{display:block;margin-bottom:4px;text-align:left}
+.graph{position:relative}.legend{position:absolute;top:8px;right:8px;background:#152339ed;border:1px solid #49617c;border-radius:8px;padding:8px;max-width:42%;margin:0}.legend summary{cursor:pointer}.legend div{max-height:24vh;overflow:auto}.legend button{display:flex;gap:6px;align-items:center;width:100%;font-size:13px;padding:3px}.dot{width:12px;height:12px;border-radius:50%;display:inline-block}.legend [aria-current=true]{outline:2px solid white;outline-offset:-2px}canvas{cursor:grab}
+</style>
+<main>
+<h1>Last.fm Ağ Gezgini</h1>
+<p>Arkadaşlıklar, dinleme bağlantıları ve Louvain toplulukları</p>
+<form id="search">
+<label>Düğüm türü<select id="type"><option value="u">Kullanıcı</option><option value="a">Sanatçı</option><option value="g">Topluluk</option></select></label>
+<label>Kimlik numarası<input id="query" inputmode="numeric" placeholder="Örn. 1200" required></label>
+<button type="submit">Bağlantıları göster</button><button id="reset" type="button">Tüm ağı göster</button>
+</form>
+<nav><button id="plus" type="button" aria-label="Yakınlaştır">+</button><button id="minus" type="button" aria-label="Uzaklaştır">−</button><small>Renkli noktalar kullanıcı topluluklarını, altın noktalar sanatçıları gösterir. Sürükleyerek kaydırın, tekerlekle yakınlaştırın.</small></nav>
+<p id="status" role="status"></p><div class="graph"><canvas id="network" aria-label="Kullanıcı ve sanatçı bağlantıları grafı"></canvas><details class="legend" open><summary>Topluluk renkleri</summary><div id="legend"></div></details></div>
+<details id="connections" hidden><summary>Doğrudan bağlantı listesi</summary><div id="links"></div></details>
+</main>
+<script id="dataset" type="application/json">__GRAPH_DATA__</script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const data = JSON.parse(byId("dataset").textContent);
+const users = new Map(data.users), artists = new Map(data.artists);
+const key = (type,id) => type + id;
+const nearby = new Map();
+const allEdges = [];
+function edge(a,b,weight=null) {
+  allEdges.push([a,b,weight]);
+  for (const [from,to] of [[a,b],[b,a]]) {
+    if (!nearby.has(from)) nearby.set(from,[]);
+    nearby.get(from).push([to,weight]);
+  }
+}
+data.friends.forEach(([u,v])=>edge(key("u",u),key("u",v)));
+data.plays.forEach(([u,a,count])=>edge(key("u",u),key("a",a),count));
+// Favori kenarında sıfır işareti kullanılır. Etikette çalma yerine beğeni gösterilir.
+data.favorites.forEach(([u,a])=>edge(key("u",u),key("a",a),0));
+const cols=6, full=new Map(), counts=Array(data.groups).fill(0);
+const tau = 2*Math.PI, golden=Math.PI*(3-Math.sqrt(5));
+for(const [id,g] of users){
+  const n=counts[g]++, radius=3.9*Math.sqrt(n);
+  full.set(key("u",id),[(g%cols-2.5)*133+radius*Math.cos(n*golden),
+    (Math.floor(g/cols)-2.5)*104+radius*Math.sin(n*golden)]);
+}
+let i=0;
+for(const id of artists.keys()){
+  const radius=420+124*Math.sqrt(i/artists.size);
+  full.set(key("a",id),[1.16*radius*Math.cos(i*golden),0.76*radius*Math.sin(i*golden)]);
+  i++;
+}
+const canvas=byId("network"), ctx=canvas.getContext("2d"), status=byId("status");
+let visible=full, edges=allEdges, center=null, zoom=1, offset=[0,0], frame=0, width=1,height=1;
+function label(node){
+  const id=Number(node.slice(1));
+  return node[0]==="u" ? "Kullanıcı "+id : artists.get(id)+" (#"+id+")";
+}
+function groupColor(g){return "hsl("+((g*137.508)%360)+" 78% 68%)";}
+function color(node){
+  return node[0]==="a" ? "#ffcb75" : groupColor(users.get(Number(node.slice(1))));
+}
+function paint(){
+  frame=0;
+  const scale=Math.min(width/1320,height/900)*zoom;
+  const x=p=>width/2+offset[0]+p[0]*scale, y=p=>height/2+offset[1]+p[1]*scale;
+  ctx.clearRect(0,0,width,height);
+  for(const isListening of [false,true]){
+    ctx.beginPath();
+    for(const [a,b,weight] of edges){
+      if((weight!==null)!==isListening) continue;
+      const p=visible.get(a), q=visible.get(b);
+      ctx.moveTo(x(p),y(p));ctx.lineTo(x(q),y(q));
+    }
+    ctx.strokeStyle=isListening ? (center?"#c9a66385":"#dab26e0a") : (center?"#76baffaa":"#7cb2ff30");
+    ctx.lineWidth=center?1.25:0.65;ctx.stroke();
+  }
+  for(const [node,p] of visible){
+    const xx=x(p), yy=y(p);
+    if(xx<0||yy<0||xx>width||yy>height) continue;
+    const r=node===center?9:center?4:node[0]==="u"?2:0.9;
+    ctx.fillStyle=color(node);ctx.beginPath();ctx.arc(xx,yy,r,0,tau);ctx.fill();
+    if(node===center || (center && (visible.size<=32 || zoom>=2.5))){
+      ctx.fillStyle="#edf5ff";ctx.font=node===center?"bold 15px system-ui":"12px system-ui";
+      ctx.fillText(label(node)+(node===center&&node[0]==="u"?" · T"+(users.get(Number(node.slice(1)))+1):""),xx+r+4,yy+4);
+    }
+  }
+}
+function refresh(){if(!frame)frame=requestAnimationFrame(paint);}
+// Aynı renk fonksiyonu hem lejantta hem noktalarda kullanılır.
+function markGroup(group){
+  Array.from(byId("legend").children).forEach((button,i)=>button.setAttribute("aria-current",String(i===group)));
+}
+function showGroup(g){
+  if(!Number.isInteger(g)||g<0||g>=data.groups){status.textContent="Topluluk bulunamadı.";return;}
+  // Topluluklar kullanıcı arkadaşlık grafından hesaplandığı için yalnız üyeler ve aralarındaki bağlar çizilir.
+  const members=[...users].filter(([,group])=>group===g);
+  visible=new Map();center=null;zoom=1;offset=[0,0];
+  members.forEach(([u],i)=>{
+    const r=355*Math.sqrt((i+.25)/members.length);
+    visible.set(key("u",u),[1.3*r*Math.cos(i*golden),r*Math.sin(i*golden)]);
+  });
+  edges=allEdges.filter(([a,b,w])=>w===null&&visible.has(a)&&visible.has(b));
+  byId("type").value="g";byId("query").value=g+1;markGroup(g);
+  byId("connections").hidden=true;
+  status.textContent="Topluluk "+(g+1)+" · "+members.length+" kullanıcı · "+edges.length+" grup içi arkadaşlık";
+  refresh();
+}
+for(let g=0;g<data.groups;g++){
+  const button=document.createElement("button"), dot=document.createElement("span");
+  dot.className="dot";dot.style.background=groupColor(g);
+  button.append(dot,document.createTextNode("Topluluk "+(g+1)+" ("+counts[g]+")"));
+  button.onclick=()=>showGroup(g);byId("legend").append(button);
+}
+function home(){
+  markGroup(null);
+  center=null;visible=full;edges=allEdges;zoom=1;offset=[0,0];
+  status.textContent=users.size+" kullanıcı · "+artists.size+" sanatçı · "+data.groups+" kullanıcı topluluğu · "+allEdges.length+" bağlantı";
+  byId("connections").hidden=true;byId("links").replaceChildren();refresh();
+}
+function focus(node){
+  if(!full.has(node)){status.textContent="Bu türde ve ID’de bir kayıt bulunamadı.";return false;}
+  center=node;zoom=1;offset=[0,0];
+  byId("type").value=node[0];byId("query").value=node.slice(1);
+  const links=[...(nearby.get(node)||[])].sort(([a,aw],[b,bw])=>
+    Number(aw!==null)-Number(bw!==null)||(bw||0)-(aw||0)||a.localeCompare(b));
+  visible=new Map([[node,[0,0]]]);
+  links.forEach(([other],i)=>{
+    const radius=65+315*Math.sqrt(i/Math.max(1,links.length-1));
+    const angle=links.length<=25?i*tau/links.length:i*golden;
+    const spread=links.length<=25?235:radius;
+    visible.set(other,[1.22*spread*Math.cos(angle),spread*Math.sin(angle)]);
+  });
+  edges=links.map(([other,weight])=>[node,other,weight]);
+  const friends=links.filter(([,weight])=>weight===null).length;
+  markGroup(node[0]==="u"?users.get(Number(node.slice(1))):null);
+  const group=node[0]==="u"?" · Topluluk "+(users.get(Number(node.slice(1)))+1):"";
+  status.textContent=label(node)+group+" · "+friends+" arkadaşlık · "+(links.length-friends)+" sanatçı–kullanıcı bağlantısı";
+  const list=byId("links");list.replaceChildren();
+  for(const [other,weight] of links){
+    const button=document.createElement("button");
+    button.textContent=label(other)+(weight===null?" · Arkadaş":weight===0?" · Favori":" · "+weight.toLocaleString("tr-TR")+" çalma");
+    button.onclick=()=>focus(other);list.append(button);
+  }
+  byId("connections").hidden=!links.length;byId("connections").open=false;refresh();return true;
+}
+byId("search").onsubmit=event=>{
+  event.preventDefault();
+  const raw=byId("query").value.trim();
+  if(!/^\d+$/.test(raw)){status.textContent="Sayısal bir kimlik girin.";return;}
+  if(byId("type").value==="g"){showGroup(Number(raw)-1);return;}
+  focus(key(byId("type").value,Number(raw)));
+};
+byId("reset").onclick=()=>{byId("query").value="";home();};
+function zoomAt(factor,x=width/2,y=height/2){
+  const next=Math.max(.45,Math.min(14,zoom*factor)), ratio=next/zoom;
+  offset=[x-width/2-(x-width/2-offset[0])*ratio,y-height/2-(y-height/2-offset[1])*ratio];
+  zoom=next;refresh();
+}
+byId("plus").onclick=()=>zoomAt(1.25);
+byId("minus").onclick=()=>zoomAt(.8);
+canvas.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.deltaY<0?1.15:1/1.15,e.offsetX,e.offsetY);},{passive:false});
+// Tıklama ve üzerine gelme aynı koordinat dönüşümünü kullanır.
+function hitNode(e){
+    const scale=Math.min(width/1320,height/900)*zoom;
+    let closest=null,best=9;
+    for(const [node,[x,y]] of visible){
+      const distance=Math.hypot(e.offsetX-width/2-offset[0]-x*scale,e.offsetY-height/2-offset[1]-y*scale);
+      if(distance<best){best=distance;closest=node;}
+    }
+    return closest;
+}
+let drag=null;
+canvas.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,travel:0};canvas.setPointerCapture(e.pointerId);};
+canvas.onpointermove=e=>{
+  if(!drag){
+    const node=hitNode(e);
+    canvas.style.cursor=node?"pointer":"grab";
+    canvas.title=node?label(node):"";
+    return;
+  }
+  canvas.style.cursor="grabbing";
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  offset[0]+=dx;offset[1]+=dy;
+  drag={x:e.clientX,y:e.clientY,travel:drag.travel+Math.hypot(dx,dy)};refresh();
+};
+canvas.onpointercancel=()=>{drag=null;};
+canvas.onpointerup=e=>{
+  if(drag && drag.travel<5){
+    const closest=hitNode(e);
+    if(closest)focus(closest);
+  }
+  drag=null;
+};
+new ResizeObserver(()=>{
+  width=canvas.clientWidth;height=canvas.clientHeight;
+  const ratio=window.devicePixelRatio||1;
+  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+  ctx.setTransform(ratio,0,0,ratio,0,0);refresh();
+}).observe(canvas);
+home();
+</script></html>
+
