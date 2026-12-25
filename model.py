@@ -1,4 +1,5 @@
-"""HetRec arkadaşlık grafından geçmişsiz bir kullanıcı için sanatçı sıralama."""
+"""HetRec arkadaşlık grafından sanatçı profili gözlenmeyen bir kullanıcı için sanatçı sıralama."""
+
 from __future__ import annotations
 
 import csv
@@ -43,7 +44,9 @@ def load_data(directory=DATA):
 
     graph = nx.Graph()
     seen = set()
-    for raw_user, raw_friend in rows(directory / "user_friends.dat", ("userID", "friendID")):
+    for raw_user, raw_friend in rows(
+        directory / "user_friends.dat", ("userID", "friendID")
+    ):
         u, v = int(raw_user), int(raw_friend)
         if u == v or (u, v) in seen:
             raise ValueError(f"Yinelenen arkadaşlık veya öz döngü: {u}, {v}")
@@ -53,7 +56,9 @@ def load_data(directory=DATA):
         raise ValueError("Karşılıklı arkadaşlık satırı eksik.")
 
     plays = defaultdict(dict)
-    for user, artist, weight in rows(directory / "user_artists.dat", ("userID", "artistID", "weight")):
+    for user, artist, weight in rows(
+        directory / "user_artists.dat", ("userID", "artistID", "weight")
+    ):
         u, a, count = int(user), int(artist), int(weight)
         if a not in artists or count <= 0 or a in plays[u]:
             raise ValueError(f"Geçersiz dinleme kaydı: {u}, {a}, {count}")
@@ -85,35 +90,43 @@ class Recommender:
         for user in sorted(users):
             plays = data.plays.get(user, {})
             if not plays:
-                # Dinleme geçmişi olmayan arkadaşların beğenileri eşit ağırlık taşır.
+                # Sanatçı profili gözlenmeyen arkadaşların beğenileri eşit ağırlık taşır.
                 liked = data.favorites.get(user, set())
                 if liked:
                     self.profiles[user] = {a: 1 / len(liked) for a in liked}
                 continue
             weights = distribute({a: math.log1p(n) for a, n in plays.items()})
             # Her kullanıcı eşit kütle taşır. Yarısı kapsama, yarısı dinleme yoğunluğu.
-            self.profiles[user] = {a: (1 / len(plays) + w) / 2 for a, w in weights.items()}
+            self.profiles[user] = {
+                a: (1 / len(plays) + w) / 2 for a, w in weights.items()
+            }
             self.listeners.update(plays.keys())
         self.popular = sorted(self.listeners, key=lambda a: (-self.listeners[a], a))
 
     def signals(self, friends):
         seeds = sorted(set(friends))
         if any(u not in self.graph for u in seeds):
-            raise ValueError("Seçilen arkadaşlardan biri kullanıcı grafında bulunamadı.")
+            raise ValueError(
+                "Seçilen arkadaşlardan biri kullanıcı grafında bulunamadı."
+            )
         direct, votes, neighbors = Counter(), Counter(), Counter()
         excluded = set(seeds)
         for u in seeds:
             profile = self.profiles.get(u, {})
             direct.update(profile)
             votes.update(profile.keys())
-            others = [v for v in self.graph[u] if v not in excluded and v in self.profiles]
+            others = [
+                v for v in self.graph[u] if v not in excluded and v in self.profiles
+            ]
             for v in others:
                 neighbors[v] += 1 / len(others)
         indirect = Counter()
         for v, weight in sorted(neighbors.items()):
             for a, score in self.profiles[v].items():
                 indirect[a] += weight * score
-        return Signals(Counter(distribute(direct)), Counter(distribute(indirect)), votes)
+        return Signals(
+            Counter(distribute(direct)), Counter(distribute(indirect)), votes
+        )
 
     def social_scores(self, signals, indirect_weight):
         if not 0 <= indirect_weight <= 1:
@@ -122,7 +135,9 @@ class Recommender:
             return signals.indirect
         if not signals.indirect:
             return signals.direct
-        result = Counter({a: (1 - indirect_weight) * s for a, s in signals.direct.items()})
+        result = Counter(
+            {a: (1 - indirect_weight) * s for a, s in signals.direct.items()}
+        )
         result.update({a: indirect_weight * s for a, s in signals.indirect.items()})
         return result
 
@@ -130,7 +145,9 @@ class Recommender:
         if k <= 0:
             raise ValueError("Öneri sayısı pozitif olmalı.")
         # Eşitlikte küçük sanatçı kimliği önce gelir.
-        top = sorted((a for a in scores if scores[a] > 0), key=lambda a: (-scores[a], a))[:k]
+        top = sorted(
+            (a for a in scores if scores[a] > 0), key=lambda a: (-scores[a], a)
+        )[:k]
         if len(top) < k:
             selected = set(top)
             for artist in self.popular:
@@ -139,4 +156,3 @@ class Recommender:
                     if len(top) == k:
                         break
         return top
-

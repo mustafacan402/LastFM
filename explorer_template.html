@@ -15,7 +15,7 @@
 </form>
 <nav><button id="plus" type="button" aria-label="Yakınlaştır">+</button><button id="minus" type="button" aria-label="Uzaklaştır">−</button><small>Renkli noktalar kullanıcı topluluklarını, altın noktalar sanatçıları gösterir. Sürükleyerek kaydırın, tekerlekle yakınlaştırın.</small></nav>
 <p id="status" role="status"></p><div class="graph"><canvas id="network" aria-label="Kullanıcı ve sanatçı bağlantıları grafı"></canvas><details class="legend" open><summary>Topluluk renkleri</summary><div id="legend"></div></details></div>
-<details id="connections" hidden><summary>Doğrudan bağlantı listesi</summary><div id="links"></div></details>
+<section id="why" hidden></section><details id="connections" hidden><summary>Doğrudan bağlantı listesi</summary><div id="links"></div></details>
 </main>
 <script id="dataset" type="application/json">__GRAPH_DATA__</script>
 <script>
@@ -92,6 +92,7 @@ function markGroup(group){
   Array.from(byId("legend").children).forEach((button,i)=>button.setAttribute("aria-current",String(i===group)));
 }
 function showGroup(g){
+  byId("why").hidden=true;
   if(!Number.isInteger(g)||g<0||g>=data.groups){status.textContent="Topluluk bulunamadı.";return;}
   // Topluluklar kullanıcı arkadaşlık grafından hesaplandığı için yalnız üyeler ve aralarındaki bağlar çizilir.
   const members=[...users].filter(([,group])=>group===g);
@@ -113,6 +114,7 @@ for(let g=0;g<data.groups;g++){
   button.onclick=()=>showGroup(g);byId("legend").append(button);
 }
 function home(){
+  byId("why").hidden=true;
   markGroup(null);
   center=null;visible=full;edges=allEdges;zoom=1;offset=[0,0];
   status.textContent=users.size+" kullanıcı · "+artists.size+" sanatçı · "+data.groups+" kullanıcı topluluğu · "+allEdges.length+" bağlantı";
@@ -136,6 +138,22 @@ function focus(node){
   markGroup(node[0]==="u"?users.get(Number(node.slice(1))):null);
   const group=node[0]==="u"?" · Topluluk "+(users.get(Number(node.slice(1)))+1):"";
   status.textContent=label(node)+group+" · "+friends+" arkadaşlık · "+(links.length-friends)+" sanatçı–kullanıcı bağlantısı";
+  const why=byId("why"), example=data.preview;
+  why.replaceChildren();
+  const rows=node[0]==="u" && example?.items[node.slice(1)];
+  why.hidden=!rows;
+  if(rows){
+    const title=document.createElement("p");
+    title.textContent="Tek arkadaş olarak bu kullanıcıyı seçerseniz · ikinci halka %"+Math.round(example.alpha*100)+" · ortak ağ topluluğu %"+Math.round(example.gamma*100)+" · renkler yalnızca arkadaşlık topluluklarını gösterir.";
+    why.append(title);
+    for(const [id,d,h,c,score] of rows){
+      const b=document.createElement("button");
+      b.textContent=artists.get(id)+" · "+score.toFixed(5);
+      b.title="Doğrudan "+d+" / İkinci halka "+h+" / Topluluk "+c;
+      b.onclick=()=>focus(key("a",id));
+      why.append(b);
+    }
+  }
   const list=byId("links");list.replaceChildren();
   for(const [other,weight] of links){
     const button=document.createElement("button");

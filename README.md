@@ -1,20 +1,18 @@
-# LastFM
+# Last.fm | Social recommendation and musical homophily
 
-How much can a few friendships tell us about a new listener’s taste? This project uses Python and NetworkX to recommend artists to listeners with no play history, suggest people with shared favorites, and explore friendship communities in the HetRec 2011 Last.fm 2K dataset.
+BLM4150 Social Network Analysis · Mustafa Can and Ahmet Can Dedeağılı
 
-## Explore the network
+Can friendships recover an unobserved artist profile, and can artist preferences help identify friendships? This branch integrates the [team network analysis](https://github.com/ahmetcandedeagili/lastfm-social-network-analysis) with a Turkish console, persistent SQLite profiles and a self-contained network explorer. The [research notebook](Research.ipynb) walks through the evidence. Measurements use aggregated user–artist play counts. Only the new user's own choices are explicit favorites.
 
-Download [LastFM Ag Gezgini.html](<LastFM Ag Gezgini.html>) and open it in a browser. The file contains the full graph and works offline. The interface is in Turkish.
+## Main findings
 
-- Choose **Kullanıcı** and enter **1200** to inspect one listener’s friends and artists.
-- Choose **Sanatçı** and enter **51** to see the listeners of Duran Duran.
-- Select **Topluluk** or click a color in the legend to inspect a Louvain community and its internal friendships.
+The validation-selected adaptive method achieved **47.92% Precision@5**, 4.97% Recall@5 and 0.5013 NDCG@5 across five outer folds. The fixed log-L2 two-hop reference reached 46.20% Precision@5. Disabling only community support reduced precision by 0.89 percentage points (paired bootstrap interval 0.50 to 1.30 points). The [sensitivity analysis](results/ablation.json) includes both comparisons. These are exploratory results. The search design evolved during analysis, so a new independent dataset would be needed for confirmation.
 
-Drag to pan, scroll to zoom, and click a node to explore its connections. **Tüm ağı göster** restores the full view.
+The final development split selected log counts without user-level rescaling. Channel normalization remains active. For one friend, (α, γ) = (1, .35), for 2–4 friends (0, .35), for 5–9 (.30, .10), and for 10 or more (0, 0). With the bundled database, friends 2, 275 and 428 return Depeche Mode, Duran Duran, New Order, Madonna and ABC. A different live snapshot can change the result.
 
-## Run the console app
+## Run locally
 
-Use Python 3.11. In Windows PowerShell, run these commands from the repository root.
+Python 3.11 on Windows, from this directory:
 
 ```powershell
 python -m venv .venv
@@ -22,54 +20,54 @@ python -m venv .venv
 .\Baslat.cmd
 ```
 
-On macOS or Linux, create a virtual environment, install the requirements, and start the app with its Python interpreter.
+On other systems activate your environment and run `python main.py`. Register with any number of friends, choose artists to get similar people, or skip both to receive the five most popular artists and no friend suggestions. Use these commands without registering:
 
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python main.py
-```
-
-Enter a profile name and choose a starting point.
-
-| Option | Input | Result |
-| --- | --- | --- |
-| 1 | Friend IDs such as `2,275,428` | Artists supported by friends and their neighbors |
-| 2 | Favorite artist IDs such as `51,72` | Potential friends ranked by cosine similarity of artist sets |
-| 3 | No preferences | Five artists with the most distinct listeners |
-
-Type `liste` to browse IDs or `ara Madonna` to search by name in the artist menu. Registration saves the profile to SQLite and rebuilds the HTML explorer. Reload the browser to see the new node.
-
-## How artist ranking works
-
-Each listener contributes equal total weight. Half of the weight is shared evenly across their artists. The other half follows log-transformed play counts. Each selected friend also distributes a vote across eligible neighbors outside the selected group. The model normalizes both sets of scores and combines **40% direct support** with **60% second-hop support**, using the weight selected on validation data. When only one source is available, it receives the full weight.
-
-## Evaluation
-
-The main experiment splits the original 1,892 users into 1,324 training, 284 validation, and 284 test users. Each test listener supplies up to three randomly selected friends from the training graph. The model ranks 14,186 artists observed in training. The complete hidden listening profile provides the reference set.
-
-| Method | Precision@5 | Recall@5 | NDCG@5 |
-| --- | ---: | ---: | ---: |
-| Global popularity | 27.04% | 2.79% | 0.2810 |
-| Direct friend votes | 38.87% | 4.00% | 0.4073 |
-| Two-hop network | **46.62%** | **4.78%** | **0.4817** |
-
-On average, 2.33 of the five recommended artists appeared in the hidden profile. The dataset records at most 50 artists per listener. These metrics measure recovery of recorded preferences. Friend suggestions use a separate similarity heuristic and have yet to be evaluated against hidden friendships.
-
-See the full results for seeds [42](results/evaluation.json), [17](results/seed17.json), and [73](results/seed73.json). With the virtual environment active, run the following commands to reproduce the experiment or inspect the network.
-
-```sh
+python main.py --arkadas "2,275,428"
+python main.py --profil 2
+python main.py --aday 1200
+python main.py --kopru 2
 python main.py --ozet
-python main.py --arkadas "2,275,428" --k 5
-python evaluate.py --seed 42
-python -m unittest -v
 python build_explorer.py
+python -m unittest -v
 ```
 
-## Data and attribution
+The offline [explorer](<LastFM Ag Gezgini.html>) supports user, artist and community lookups. Select a user to simulate choosing that person as your only friend. Hover over a recommendation to inspect channel scores or click it to open the artist. Node colors show friendship groups. Artist scores use separately fitted joint groups. Rebuilding recomputes Louvain and can take several seconds. The link classifier retrains on demand and may take longer.
 
-The original data contains 17,632 artists, 12,717 undirected friendships, and 92,834 user–artist listening records. The demo database includes seven additional profiles with names replaced by numerical labels. The evaluation reads the original tables in `data/`. Keep your working copy of `profiles.sqlite3` local after adding personal profiles.
+## How the app chooses
 
-The Information Retrieval Group at Universidad Autónoma de Madrid prepared the [HetRec 2011 dataset](https://grouplens.org/datasets/hetrec-2011/) using [Last.fm](https://www.last.fm/) data. The data is available for non-commercial use. See the [original dataset notes](data/dataset_readme.txt) for terms and attribution.
+* **Artists.** `social.py` uses log(1 + plays), validation-selected scaling, direct support D, degree-adjusted support H from other neighbors, and mean artist profiles of the friends' joint Louvain groups C. Each channel is L1-normalized. The score is (1−γ)[(1−α)D + αH] + γC. Missing hops back off to available evidence. Popularity fills vacancies. Artist ID resolves ties.
+* **Calibration.** `calibrate.py` selects the log-profile scaling (L1, L2, max or none), α and γ by validation NDCG@5 on a separate 80/20 development split (seed 6007), grouped by 1, 2–4, 5–9 and 10+ friends. See [policy](results/policy.json). The outer test folds measure the training procedure with fold-specific parameters. They do not evaluate this exact deployment configuration.
+* **New listener to people.** Two and five sampled artists proxy explicit preferences in the evaluation. The app uses the highest mean validation NDCG among personalized methods (two-artist configuration for 1–3 choices, five-artist configuration thereafter). TF-IDF uses artist documents with sublinear tag counts from eligible training users. If tags are missing or unusable it falls back to inverse-frequency artist cosine. Existing friends and self are excluded.
+* **Existing users.** `--aday` trains gradient boosting on masked original friendships and scores current non-neighbors with structural, musical, Node2Vec and community features. The score is for ordering candidates, not a calibrated probability. Requires tag assignments. `--kopru` shows diverse audiences with at least 30 listeners. Add an ID to filter for artists present in the user's social groups and absent from their profile.
+* **Storage.** The included SQLite demo has seven additional anonymized profiles. Locally added names and selections stay in SQLite. Never commit personal databases or regenerated HTML containing private connections. Evaluation reads only the original tables.
 
-Developed as part of the BLM4150 Social Network Analysis project by Mustafa Can and Ahmet Can Dedeağılı. [Team analysis notebook and project proposal](https://github.com/ahmetcandedeagili/lastfm-social-network-analysis)
+## Reproduce the experiments
+
+```powershell
+$env:OPENBLAS_NUM_THREADS="1"
+$env:OMP_NUM_THREADS="1"
+python network_study.py
+python artist_study.py
+python discovery.py
+python links.py 401 409 419 421 431
+python calibrate.py
+python summary.py
+python ablation.py
+```
+
+Allow several minutes. For low-memory systems run `python artist_study.py 0` through `python artist_study.py 4` separately. Notebook viewing needs no recomputation. For execution use Jupyter with the same environment. The original `model.py` and `evaluate.py` remain the legacy reference. The previous three-split reports use a different protocol.
+
+### Reading [summary.json](results/summary.json)
+
+- Five disjoint outer user folds, one inner validation holdout per fold (about 65/15/20 overall). Only training profiles, training friendships and training tag assignments enter models. Each test user supplies the permitted friends or artists. Scores are mean and sample SD across folds. User bootstrap intervals use 2,000 paired samples and cannot account for all network dependence.
+- Artist arrays contain Precision@5, Recall@5 and NDCG@5. `methods` compares 16 transform/normalization settings and beta mixtures with up to three friends. `tuned` searches beta and alpha jointly. `direct`, `votes`, `fixed`, `global`, `adaptive` and `popular` use all eligible friends. Fixed means log-L2 with α=.60, γ=0. Budget rows in order: direct, fixed, joint γ=.20, joint γ=.50, validation-selected joint γ, social γ=.20. Random caps use ten draws. The dense subset always has at least ten eligible friends. Controls and stability use one friend. Interval rows are mean, lower and upper for tuned gamma minus fixed, or adaptive minus fixed.
+- Preference arrays append Hit Rate@5. Empty truth sets score zero. Missing positions count as misses. Three samples per eligible listener. Degree is a nonpersonalized baseline. Test scores never select weights.
+- Link arrays contain ROC-AUC and average precision on balanced pairs. Five repeated edge splits use 70% for graph features, 20% as classifier positives and 10% as test positives. Every known edge is excluded from negatives. Hard pairs in both classes share a visible neighbor. Music is observed for both endpoints. Node2Vec uses six walks of length 20, p=1, q=2, 32 dimensions and five skip-gram epochs. Ranking uses the random-pair classifier and every unseen candidate except self, known edges and classifier training pairs. Only endpoints with held-out positives contribute. AP depends on sampling.
+- Full-graph statistics are descriptive. The network null uses 99 Curveball samples after burn-in with preserved row and column counts. Bridge z-scores compare entropy with 2,000 random audiences of identical size. Treat rankings as exploratory. The joint graph uses undirected, log-L1 play edges scaled to match total friendship weight. Modularity values from distinct graph definitions are not directly comparable.
+
+## Data and methods
+
+[Last.fm](https://www.last.fm/) · [HetRec 2011](https://grouplens.org/datasets/hetrec-2011/) by the Information Retrieval Group at Universidad Autónoma de Madrid. **Non-commercial use only.** See [dataset notes](data/dataset_readme.txt). The assignment table retains only user, artist and tag IDs. The original timestamp file is unnecessary. No tags enter the artist recommender.
+
+[Blondel et al., Louvain](https://arxiv.org/abs/0803.0476) · [Grover and Leskovec, node2vec](https://arxiv.org/abs/1607.00653) · [NDCG](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.ndcg_score.html) · [Curveball](https://doi.org/10.1038/ncomms5114).

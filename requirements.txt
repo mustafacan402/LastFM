@@ -1,1 +1,5 @@
-networkx==3.5
+networkx==3.6.1
+numpy==2.4.6
+scipy==1.17.1
+scikit-learn==1.9.1
+gensim==4.4.0
